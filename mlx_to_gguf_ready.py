@@ -154,9 +154,24 @@ def main():
     with open(os.path.join(out_dir, "config.json"), "w") as f:
         json.dump(config, f, indent=2)
 
-    for fname in ["tokenizer.json", "tokenizer_config.json",
-                  "generation_config.json", "special_tokens_map.json",
-                  "tokenizer.model"]:
+    # tokenizer.json: rimuove i token speciali vuoti (<SPECIAL_XX>)
+    # che Mistral riserva per usi futuri ma trapelano nell output GGUF
+    tok_src = os.path.join(in_dir, "tokenizer.json")
+    if os.path.exists(tok_src):
+        with open(tok_src) as f:
+            tok_data = json.load(f)
+        before = len(tok_data.get("added_tokens", []))
+        tok_data["added_tokens"] = [
+            t for t in tok_data.get("added_tokens", [])
+            if not t.get("content", "").startswith("<SPECIAL_")
+        ]
+        after = len(tok_data["added_tokens"])
+        with open(os.path.join(out_dir, "tokenizer.json"), "w") as f:
+            json.dump(tok_data, f, indent=2)
+        print(f"Copiato: tokenizer.json (rimossi {before - after} token SPECIAL vuoti)")
+
+    for fname in ["tokenizer_config.json", "generation_config.json",
+                  "special_tokens_map.json", "tokenizer.model"]:
         src = os.path.join(in_dir, fname)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(out_dir, fname))
